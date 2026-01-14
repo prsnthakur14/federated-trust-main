@@ -1,0 +1,44 @@
+import flwr as fl
+import torch
+
+from constants import SERVER_SOCKET
+from federated_learning.base_client import PyTorchClient
+
+
+PARAMS = {
+    "lr": 0.001,
+    "epochs": 20,
+    "momentum": 0.9,
+    "step_size": 5,
+    "gamma": 0.8,
+}
+
+
+class SCG_Client(PyTorchClient):
+    def __init__(self, client_id, params):
+        super().__init__(client_id, params)
+
+    def fit(self, parameters, config):
+        """
+        Train the model on the local dataset and evaluate on validation set.
+        Plots and saves accuracy and loss curves at the end of training.
+        """
+
+        self.model.set_weights(parameters)
+        self.optimizer = torch.optim.SGD(
+            self.model.parameters(),
+            lr=self.params["lr"],
+            momentum=self.params["momentum"],
+        )
+
+        self.scheduler = torch.optim.lr_scheduler.StepLR(
+            self.optimizer,
+            step_size=self.params["step_size"],
+            gamma=self.params["gamma"],
+        )
+
+        return super().fit(parameters, config)
+
+
+scg_client = SCG_Client(client_id=2, params=PARAMS).to_client()
+fl.client.start_client(server_address=SERVER_SOCKET, client=scg_client)
